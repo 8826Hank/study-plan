@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>資工所考研 33 週終極儀表板 (V7 健康追蹤版)</title>
+    <style>
+        :root {
+            --bg: #f8fafc; --surface: #ffffff; --primary: #3b82f6;
+            --school: #94a3b8; --math: #eff6ff; --math-border: #3b82f6;
+            --cs: #f0fdf4; --cs-border: #22c55e; --hw: #fff7ed; --hw-border: #f97316;
+            --practice: #fef2f2; --practice-border: #ef4444; --code: #faf5ff; --code-border: #a855f7;
+            --exam: #fdf2f8; --exam-border: #ec4899; --health: #f0fdfa; --health-border: #14b8a6;
+            --text: #1e293b; --text-muted: #64748b;
+        }
+
+        body { font-family: 'Segoe UI', 'PingFang TC', sans-serif; background: var(--bg); color: var(--text); padding: 20px; margin: 0; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        
+        .header-panel { background: var(--surface); padding: 25px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        h1 { text-align: center; margin: 0 0 20px 0; color: #0f172a; font-size: 1.8rem; }
+        
+        .timeline-container { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; }
+        .timeline-label { font-weight: bold; font-size: 1.2rem; min-width: 250px; color: var(--primary); }
+        .phase-badge { font-size: 0.8rem; padding: 4px 10px; border-radius: 20px; background: #e2e8f0; color: #475569; margin-left: 10px; vertical-align: middle; }
+        
+        input[type=range] { flex-grow: 1; -webkit-appearance: none; width: 100%; height: 8px; background: #e2e8f0; border-radius: 5px; outline: none; cursor: pointer; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); cursor: pointer; transition: transform 0.1s; }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        
+        .progress-container { display: flex; align-items: center; gap: 15px; }
+        .progress-bar-bg { flex-grow: 1; height: 12px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: #10b981; width: 0%; transition: width 0.4s ease-out; }
+        .progress-text { font-weight: bold; color: #10b981; min-width: 60px; text-align: right; }
+
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 15px; }
+        .day-col { background: var(--surface); border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.03); display: flex; flex-direction: column; overflow: hidden; }
+        .day-name { background: #334155; color: white; padding: 12px; text-align: center; font-weight: bold; font-size: 1.1rem; }
+        
+        .slots { padding: 12px; display: flex; flex-direction: column; gap: 10px; flex-grow: 1; }
+        
+        .task-card { 
+            padding: 10px; border-radius: 8px; border-left: 4px solid; 
+            font-size: 0.9rem; line-height: 1.5; position: relative;
+            display: flex; align-items: flex-start; gap: 10px;
+            transition: all 0.2s ease;
+        }
+        
+        .task-card label { display: flex; flex-direction: column; cursor: pointer; width: 100%; }
+        .task-card input[type="checkbox"] { margin-top: 4px; width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary); flex-shrink: 0; }
+        
+        .time-tag { font-size: 0.75rem; font-weight: bold; opacity: 0.7; margin-bottom: 3px; display: inline-block; }
+        .stars { color: #f59e0b; font-weight: bold; font-size: 0.85rem; letter-spacing: 1px;}
+        
+        .task-card.completed { opacity: 0.5; background: #f1f5f9 !important; border-left-color: #cbd5e1 !important; }
+        .task-card.completed .task-content { text-decoration: line-through; color: var(--text-muted); }
+
+        .type-school { background: var(--school); color: white; border-left-color: #475569; }
+        .type-math { background: var(--math); border-left-color: var(--math-border); }
+        .type-cs { background: var(--cs); border-left-color: var(--cs-border); }
+        .type-hw { background: var(--hw); border-left-color: var(--hw-border); }
+        .type-practice { background: var(--practice); border-left-color: var(--practice-border); font-weight: bold;}
+        .type-code { background: var(--code); border-left-color: var(--code-border); }
+        .type-exam { background: var(--exam); border-left-color: var(--exam-border); font-weight: bold; }
+        .type-health { background: var(--health); border-left-color: var(--health-border); color: #0f766e; font-weight: bold; }
+        .type-rest { background: #f8fafc; border-left-color: #cbd5e1; color: var(--text-muted); }
+        .type-school .time-tag, .type-school .task-content { color: white; }
+
+        .legend { display: flex; justify-content: center; gap: 15px; margin-top: 25px; flex-wrap: wrap; font-size: 0.9rem; }
+        .legend span { display: flex; align-items: center; gap: 6px; }
+        .dot { width: 14px; height: 14px; border-radius: 4px; }
+
+        .btn-record { width: 100%; padding: 12px; background-color: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; transition: background 0.2s; margin-top: auto; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .btn-record:hover { background-color: #2563eb; }
+        .btn-record:active { transform: scale(0.98); }
+
+        .summary-panel { margin-top: 25px; padding: 20px; border-radius: 12px; background: #fffbeb; border: 2px solid #fcd34d; display: none; animation: fadeIn 0.3s ease-in-out; }
+        .summary-panel h3 { margin: 0 0 15px 0; color: #b45309; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+        .summary-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+        .summary-item { background: white; padding: 10px 15px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border-left: 4px solid #ef4444; font-size: 0.95rem; }
+        .summary-day { font-weight: bold; color: #64748b; font-size: 0.8rem; margin-bottom: 4px; display: block; }
+        
+        .summary-success { background: #f0fdf4; border-color: #86efac; }
+        .summary-success h3 { color: #15803d; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        @media (max-width: 1200px) { .calendar-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-panel">
+        <h1>📊 資工戰士 33 週極限通關計畫 (V7 健康追蹤版)</h1>
+        
+        <div class="timeline-container">
+            <div class="timeline-label" id="timelineLabel">W1 (4/13) <span class="phase-badge">讀取中...</span></div>
+            <input type="range" id="weekSlider" min="1" max="33" value="1" oninput="changeWeek()">
+        </div>
+
+        <div class="progress-container">
+            <span style="font-size:0.9rem; color:var(--text-muted);">本週達成率</span>
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+            <div class="progress-text" id="progressText">0%</div>
+        </div>
+    </div>
+
+    <div class="calendar-grid" id="calendar"></div>
+
+    <div id="summaryPanel" class="summary-panel"></div>
+
+    <div class="legend">
+        <span><div class="dot" style="background:#94a3b8"></div> 學校課程</span>
+        <span><div class="dot" style="background:#bfdbfe"></div> 數學 (線代/離散)</span>
+        <span><div class="dot" style="background:#bbf7d0"></div> 軟體 (資結/演算法)</span>
+        <span><div class="dot" style="background:#fed7aa"></div> 硬體 (計組/OS)</span>
+        <span><div class="dot" style="background:#fecaca"></div> ★ 實戰計算</span>
+        <span><div class="dot" style="background:#e9d5ff"></div> 💻 寫 Code</span>
+        <span><div class="dot" style="background:#ccfbf1"></div> 🏃 每日運動</span>
+    </div>
+</div>
+
+<script>
+    // V7 獨立進度存檔
+    const taskState = JSON.parse(localStorage.getItem('studyPlanState_v7')) || {};
+
+    const syllabus = {
+        math: [
+            { t: "線代 Ch2 行列式", s: "★★★★★" }, { t: "線代 Ch3 求基底與維度", s: "★★★★★" },
+            { t: "線代 Ch5 特徵值/特徵向量", s: "★★★★★" }, { t: "線代 Ch5 對角化與應用", s: "★★★★★" },
+            { t: "線代 Ch7 正交化/QR分解", s: "★★★★★" }, { t: "線代 Ch7 投影與正交補", s: "★★★★★" },
+            { t: "線代 Ch8 奇異值分解 SVD", s: "★★★★★" }, { t: "離散 Ch3 函數性質", s: "★★★★★" },
+            { t: "離散 Ch4 數學歸納法", s: "★★★★★" }, { t: "離散 Ch5 排列組合", s: "★★★★★" },
+            { t: "離散 Ch5 重複組合", s: "★★★★★" }, { t: "離散 Ch7 遞迴關係式求解", s: "★★★★★" },
+            { t: "離散 Ch7 轉換法解遞迴", s: "★★★★★" }, { t: "離散 Ch8 圖論定義與路徑", s: "★★★★★" },
+            { t: "離散 Ch8 著色與平面圖", s: "★★★★★" }, { t: "離散 Ch11 二元關係與等價", s: "★★★★★" },
+            { t: "離散 Ch11 偏序集", s: "★★★★★" },
+            { t: "離散 Ch2 集合與排容", s: "★★★★" }, { t: "線代 Ch4 線性映射矩陣", s: "★★★★" },
+            { t: "離散 Ch6 生成函數", s: "★★★★" },
+            { t: "離散 Ch1 邏輯命題", s: "★★★" }, { t: "線代 Ch2 反矩陣計算", s: "★★★" },
+            { t: "線代 Ch4 求核與值域", s: "★★★" }, { t: "線代 Ch8 正定矩陣", s: "★★★" },
+            { t: "線代 Ch1 矩陣基本運算", s: "★★" }, { t: "線代 Ch3 座標轉換矩陣", s: "★★" }
+        ],
+        cs: [
+            { t: "資結 Ch5 二元樹走訪", s: "★★★★★" }, { t: "資結 Ch6 Graph DFS/BFS", s: "★★★★★" },
+            { t: "資結 Ch6 MST 擴張樹", s: "★★★★★" }, { t: "資結 Ch6 最短路徑 Dijkstra", s: "★★★★★" },
+            { t: "資結 Ch7 各大排序法", s: "★★★★★" }, { t: "資結 Ch9 AVL Tree 旋轉", s: "★★★★★" },
+            { t: "資結 Ch9 紅黑/B-Tree", s: "★★★★★" }, { t: "演算法 Ch3 DP 動態規劃", s: "★★★★★" },
+            { t: "演算法 Ch3 DP 經典題推演", s: "★★★★★" }, { t: "演算法 Ch4 圖論演算法", s: "★★★★★" },
+            { t: "演算法 Ch4 最短路徑", s: "★★★★★" }, { t: "演算法 Ch6 NPC 理論歸約", s: "★★★★★" },
+            { t: "資結 Ch3 堆疊與佇列應用", s: "★★★★" }, { t: "演算法 Ch2 D&C 分治法", s: "★★★★" },
+            { t: "資結 Ch5 森林與引線二元樹", s: "★★★★" }, { t: "資結 Ch8 Hashing 碰撞解決", s: "★★★★" },
+            { t: "資結 Ch1 時間複雜度 Big-O", s: "★★★" }, { t: "演算法 Ch1 漸進符號", s: "★★★" },
+            { t: "資結 Ch4 Linked List 操作", s: "★★★" }, { t: "資結 Ch2 陣列與稀疏矩陣", s: "★★" }
+        ],
+        hw: [
+            { t: "計組 Ch3 CPU 效能評估", s: "★★★★★" }, { t: "計組 Ch5 Pipeline 基礎", s: "★★★★★" },
+            { t: "計組 Ch5 Pipeline Hazard", s: "★★★★★" }, { t: "計組 Ch6 Cache 對映與 AMAT", s: "★★★★★" },
+            { t: "計組 Ch6 Virtual Memory 機制", s: "★★★★★" }, { t: "計組 Ch8 多核心與 Coherence", s: "★★★★★" },
+            { t: "OS Ch4 CPU 排班演算法", s: "★★★★★" }, { t: "OS Ch5 死結四條件", s: "★★★★★" },
+            { t: "OS Ch5 銀行家演算法計算", s: "★★★★★" }, { t: "OS Ch6 同步 Synchronization", s: "★★★★★" },
+            { t: "OS Ch6 Semaphore/Monitor", s: "★★★★★" }, { t: "OS Ch7 記憶體 Paging", s: "★★★★★" },
+            { t: "OS Ch8 Page Replacement", s: "★★★★★" },
+            { t: "計組 Ch4 Datapath 資料路徑", s: "★★★★" }, { t: "計組 Ch8 硬體多執行緒", s: "★★★★" },
+            { t: "計組 Ch2 浮點數轉換", s: "★★★★" },
+            { t: "OS Ch3 System Call", s: "★★★" }, { t: "OS Ch9 磁碟排班", s: "★★★" },
+            { t: "計組 Ch1 MIPS 指令集", s: "★★★" }, { t: "OS Ch10 檔案系統 I-node", s: "★★★" }
+        ]
+    };
+
+    function getDatesForWeek(weekNum) {
+        const baseDate = new Date(2026, 3, 13);
+        baseDate.setDate(baseDate.getDate() + (weekNum - 1) * 7);
+        const dates = [];
+        for(let i=0; i<7; i++) {
+            const d = new Date(baseDate);
+            d.setDate(d.getDate() + i);
+            dates.push(`${d.getMonth()+1}/${d.getDate()}`);
+        }
+        return dates;
+    }
+
+    function generateScheduleData() {
+        const data = {};
+        const daysOfWeek = ['(一)', '(二)', '(三)', '(四)', '(五)', '(六)', '(日)'];
+        let counters = { math: 0, cs: 0, hw: 0 };
+        
+        const getTopic = (type) => {
+            const arr = syllabus[type];
+            const round = Math.floor(counters[type] / arr.length);
+            const prefix = round > 0 ? `<span style="color:#d946ef;font-size:0.8rem;">[二刷強化]</span> ` : "";
+            const item = arr[counters[type] % arr.length];
+            counters[type]++;
+            return {
+                text: item.t,
+                html: `${prefix}${item.t} <br><span class="stars">${item.s}</span>`
+            };
+        };
+
+        for (let w = 1; w <= 33; w++) {
+            const dates = getDatesForWeek(w);
+            let phaseInfo, weekData;
+
+            if (w === 10) {
+                phaseInfo = "階段一：⚠️ 學校期末與畢業專題週";
+                weekData = Array(7).fill(0).map((_, i) => 
+                    i < 5 ? { slots: [{t: "全天", type: "school", txt: "準備畢業門檻與期末考"}, {t: "睡前", type: "practice", txt: `★ 默寫重點公式維持手感`}] }
+                          : { slots: [{t: "全天", type: "school", txt: "處理畢業專題與報告"}] }
+                );
+            } else if (w <= 11) {
+                phaseInfo = "階段一：在校兼職期 (全速推進)";
+                const m1 = getTopic('math'), m2 = getTopic('math'), m3 = getTopic('math');
+                const c1 = getTopic('cs'), c2 = getTopic('cs'), c3 = getTopic('cs');
+                
+                weekData = [
+                    { slots: [{t: "白天", type: "math", txt: m1.html}, {t: "晚上", type: "practice", txt: `★ 實戰演練: ${m1.text}`}] },
+                    { slots: [{t: "08-11", type: "school", txt: "學校課程"}, {t: "下午", type: "cs", txt: c1.html}, {t: "晚上", type: "code", txt: `💻 實作: ${c1.text}`}] },
+                    { slots: [{t: "早上", type: "math", txt: m2.html}, {t: "13-15", type: "school", txt: "學校課程"}, {t: "晚上", type: "practice", txt: `★ 實戰演練: ${m2.text}`}] },
+                    { slots: [{t: "09-16", type: "school", txt: "學校課程 (全天)"}, {t: "晚上", type: "cs", txt: c2.html}] },
+                    { slots: [{t: "白天", type: "math", txt: m3.html}, {t: "晚上", type: "code", txt: `💻 實作: ${c2.text} (延續)`}] },
+                    { slots: [{t: "下午", type: "cs", txt: c3.html}, {t: "晚上", type: "practice", txt: `★ 實戰演練: ${c3.text}`}] },
+                    { slots: [{t: "全天", type: "rest", txt: "徹底放空休息"}] }
+                ];
+            } else if (w <= 27) {
+                phaseInfo = "階段二：全職衝刺期 (硬體大魔王加入)";
+                const h1 = getTopic('hw'), h2 = getTopic('hw'), h3 = getTopic('hw'), h4 = getTopic('hw');
+                const m1 = getTopic('math'), m2 = getTopic('math');
+                const c1 = getTopic('cs'), c2 = getTopic('cs');
+
+                weekData = [
+                    { slots: [{t: "早上", type: "hw", txt: h1.html}, {t: "下午", type: "cs", txt: c1.html}, {t: "晚上", type: "practice", txt: `★ 演練: ${h1.text} 與 ${c1.text}`}] },
+                    { slots: [{t: "早上", type: "hw", txt: h2.html}, {t: "下午", type: "cs", txt: c2.html}, {t: "晚上", type: "code", txt: `💻 實作: ${c2.text} LeetCode`}] },
+                    { slots: [{t: "早上", type: "math", txt: m1.html}, {t: "下午", type: "hw", txt: h3.html}, {t: "晚上", type: "practice", txt: `★ 演練: ${m1.text} 與 ${h3.text}`}] },
+                    { slots: [{t: "早上", type: "math", txt: m2.html}, {t: "下午", type: "hw", txt: h4.html}, {t: "晚上", type: "practice", txt: `★ 演練: ${m2.text} 與 ${h4.text}`}] },
+                    { slots: [{t: "早上", type: "hw", txt: "跨科: 計組與 OS 記憶體"}, {t: "下午", type: "cs", txt: "跨科: 資結與演算法 圖論"}, {t: "晚上", type: "code", txt: "歷屆白板題推演"}] },
+                    { slots: [{t: "早上", type: "practice", txt: "★ 盤點硬體錯題"}, {t: "下午", type: "practice", txt: "★ 盤點數學/軟體錯題"}, {t: "晚上", type: "rest", txt: "本週大考點回顧"}] },
+                    { slots: [{t: "全天", type: "rest", txt: "徹底放空休息"}] }
+                ];
+            } else {
+                phaseInfo = "階段三：題庫與歷屆實戰 (純寫題)";
+                weekData = [
+                    { slots: [{t: "08:00 (計時)", type: "exam", txt: "📝 歷屆試題 (交大/清大)"}, {t: "下午", type: "practice", txt: "★ 嚴格檢討每一題錯題"}, {t: "晚上", type: "hw", txt: "翻原文書確認盲區"}] },
+                    { slots: [{t: "08:00 (計時)", type: "exam", txt: "📝 歷屆試題 (台大/成大)"}, {t: "下午", type: "practice", txt: "★ 嚴格檢討每一題錯題"}, {t: "晚上", type: "code", txt: "上機考 Pseudo-code"}] },
+                    { slots: [{t: "08:00 (計時)", type: "exam", txt: "📝 寫各校題庫綜合卷"}, {t: "下午", type: "practice", txt: "★ 嚴格檢討每一題錯題"}, {t: "晚上", type: "math", txt: "數學筆記翻閱"}] },
+                    { slots: [{t: "08:00 (計時)", type: "exam", txt: "📝 歷屆試題 (中央/中山)"}, {t: "下午", type: "practice", txt: "★ 嚴格檢討每一題錯題"}, {t: "晚上", type: "code", txt: "上機考實作演練"}] },
+                    { slots: [{t: "全天", type: "hw", txt: "歷屆錯題：硬體統一收斂"}, {t: "晚上", type: "practice", txt: "默寫 Pipeline/OS 表格"}] },
+                    { slots: [{t: "全天", type: "cs", txt: "歷屆錯題：軟體統一收斂"}, {t: "晚上", type: "practice", txt: "錯題本最終盤點"}] },
+                    { slots: [{t: "全天", type: "rest", txt: "大腦徹底休息"}] }
+                ];
+            }
+
+            // V7：為每一天的最後強制加入「運動按鈕」
+            weekData.forEach(day => {
+                day.slots.push({ t: "習慣", type: "health", txt: "🏃 運動 / 伸展 (30m)" });
+            });
+
+            data[w] = { phaseInfo, days: weekData.map((d, i) => ({ title: `${dates[i]} ${daysOfWeek[i]}`, slots: d.slots })) };
+        }
+        return data;
+    }
+
+    const scheduleData = generateScheduleData();
+
+    function toggleTask(week, dayIdx, taskIdx, checkbox) {
+        const id = `w${week}-d${dayIdx}-t${taskIdx}`;
+        const card = document.getElementById(`card-${id}`);
+        taskState[id] = checkbox.checked;
+        localStorage.setItem('studyPlanState_v7', JSON.stringify(taskState));
+        checkbox.checked ? card.classList.add('completed') : card.classList.remove('completed');
+        updateProgressBar(week);
+        
+        document.getElementById('summaryPanel').style.display = 'none';
+    }
+
+    function updateProgressBar(week) {
+        let total = 0, completed = 0;
+        scheduleData[week].days.forEach((day, dIdx) => {
+            day.slots.forEach((slot, tIdx) => {
+                // 將 type: 'health' 納入總進度計算
+                if(slot.type !== 'school' && slot.type !== 'rest') {
+                    total++;
+                    if (taskState[`w${week}-d${dIdx}-t${tIdx}`]) completed++;
+                }
+            });
+        });
+        const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
+        document.getElementById('progressFill').style.width = percentage + '%';
+        document.getElementById('progressText').innerText = percentage + '%';
+    }
+
+    function recordIncompleteTasks(week) {
+        const data = scheduleData[week];
+        let incompleteTasks = [];
+
+        data.days.forEach((day, dIdx) => {
+            day.slots.forEach((slot, tIdx) => {
+                // 如果沒勾選運動，也會被抓出來盤點
+                if (slot.type !== 'school' && slot.type !== 'rest') {
+                    const id = `w${week}-d${dIdx}-t${tIdx}`;
+                    if (!taskState[id]) {
+                        const plainText = slot.txt.replace(/<[^>]*>?/gm, ' ');
+                        incompleteTasks.push({ dayTitle: day.title, text: plainText });
+                    }
+                }
+            });
+        });
+
+        const panel = document.getElementById('summaryPanel');
+        if (incompleteTasks.length === 0) {
+            panel.className = 'summary-panel summary-success';
+            panel.innerHTML = `<h3>🎉 太棒了！本週所有進度皆已完成！</h3><p style="margin:0;color:#15803d;">你可以安心地放假休息，或提前預習下週的內容了。</p>`;
+        } else {
+            panel.className = 'summary-panel';
+            let listHtml = incompleteTasks.map(item => `
+                <li class="summary-item">
+                    <span class="summary-day">${item.dayTitle}</span>
+                    ${item.text}
+                </li>
+            `).join('');
+            
+            panel.innerHTML = `
+                <h3>⚠️ 本週未完成進度盤點</h3>
+                <p style="margin-top:0;margin-bottom:15px;color:#b45309;font-size:0.9rem;">沒關係，考研比的是氣長。請將以下未完成的項目，排入下週的緩衝時間補齊：</p>
+                <ul class="summary-list">${listHtml}</ul>
+            `;
+        }
+        panel.style.display = 'block';
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function changeWeek() {
+        const week = document.getElementById('weekSlider').value;
+        const data = scheduleData[week];
+        const dateRange = `${data.days[0].title.split(' ')[0]} - ${data.days[6].title.split(' ')[0]}`;
+        
+        document.getElementById('timelineLabel').innerHTML = `W${week} (${dateRange}) <span class="phase-badge">${data.phaseInfo}</span>`;
+        
+        document.getElementById('summaryPanel').style.display = 'none';
+
+        const calendar = document.getElementById('calendar');
+        calendar.innerHTML = '';
+
+        data.days.forEach((d, dIdx) => {
+            const col = document.createElement('div');
+            col.className = 'day-col';
+            let slotsHtml = d.slots.map((s, tIdx) => {
+                const id = `w${week}-d${dIdx}-t${tIdx}`;
+                const isChecked = taskState[id] ? 'checked' : '';
+                const completedClass = taskState[id] ? 'completed' : '';
+                
+                if (s.type === 'school' || s.type === 'rest') {
+                    return `<div class="task-card type-${s.type} ${completedClass}"><div class="task-content"><span class="time-tag">${s.t}</span><br>${s.txt}</div></div>`;
+                }
+
+                return `
+                    <div class="task-card type-${s.type} ${completedClass}" id="card-${id}">
+                        <input type="checkbox" ${isChecked} onchange="toggleTask(${week}, ${dIdx}, ${tIdx}, this)">
+                        <label><div class="task-content"><span class="time-tag">${s.t}</span><br>${s.txt}</div></label>
+                    </div>`;
+            }).join('');
+
+            if (dIdx === 6) {
+                slotsHtml += `<button class="btn-record" onclick="recordIncompleteTasks(${week})">📋 盤點未完成進度</button>`;
+            }
+
+            col.innerHTML = `<div class="day-name">${d.title}</div><div class="slots">${slotsHtml}</div>`;
+            calendar.appendChild(col);
+        });
+        updateProgressBar(week);
+    }
+
+    changeWeek();
+</script>
+</body>
+</html>
